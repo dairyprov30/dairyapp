@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DairyPro Enterprise - V30 Master Locked</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    
+    <style>
+        :root { --sidebar-width: 250px; --primary: #2563eb; --bg: #f1f5f9; --dark: #0f172a; }
+        body { background: var(--bg); font-family: 'Segoe UI', sans-serif; overflow-x: hidden; }
+        
+        #sidebar { width: var(--sidebar-width); height: 100vh; position: fixed; background: var(--dark); color: white; z-index: 1000; }
+        #content { margin-left: var(--sidebar-width); padding: 25px; min-height: 100vh; }
+        
+        .nav-link { color: #94a3b8; padding: 12px 20px; cursor: pointer; display: flex; align-items: center; border-radius: 8px; margin: 4px 10px; border: none; background: transparent; width: 90%; text-align: left; }
+        .nav-link:hover { background: #1e293b; color: white; }
+        .nav-link.active { background: var(--primary); color: white; }
+
+        .card { border: none; border-radius: 12px; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 20px; }
+        
+        /* AGENCY UI - AS PER SCREENSHOT */
+        .agency-selector-btn { border: 2px solid #e2e8f0; padding: 10px; border-radius: 10px; cursor: pointer; background: white; text-align: center; font-weight: bold; font-size: 0.8rem; }
+        .agency-selector-btn.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
+        
+        .agency-blue-header { background: #dbeafe; color: #1e40af; font-weight: bold; padding: 8px 15px; border-radius: 4px; margin-top: 20px; text-transform: uppercase; font-size: 0.8rem; }
+        .prod-row { display: flex; align-items: center; padding: 8px 0; border-bottom: 1px solid #f1f5f9; }
+        .prod-label { width: 180px; font-weight: 600; color: #334155; font-size: 0.8rem; line-height: 1.2; }
+        .agency-input-group { flex: 1; position: relative; margin-right: 5px; }
+        .agency-input-group span { position: absolute; top: -14px; left: 5px; font-size: 0.55rem; font-weight: bold; color: #94a3b8; }
+        
+        .summary-tan-bar { background: #fff7ed; border-radius: 8px; padding: 15px; margin-top: 20px; border: 1px solid #ffedd5; }
+        .prev-bal-box { background: #fee2e2; border: 1px solid #fecaca; border-radius: 8px; padding: 10px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* DAILY MEMO UI - EXACT SCREENSHOT STYLE */
+        .memo-container { background: white; padding: 40px; border-radius: 4px; }
+        .memo-header-title { color: #2563eb; font-weight: 800; font-size: 1.8rem; text-transform: uppercase; margin-bottom: 10px; }
+        .memo-table { width: 100%; border-collapse: collapse; background: white; table-layout: fixed; border: 1.5px solid #000; }
+        .memo-table th { border: 1.5px solid #000; padding: 10px 2px; text-align: center; font-size: 0.7rem; font-weight: 800; text-transform: uppercase; background: #fff; }
+        .memo-table td { border: 1.5px solid #000; padding: 0; height: 38px; vertical-align: middle; }
+        .memo-input { width: 100%; height: 100%; border: none; padding: 4px; font-size: 0.85rem; outline: none; text-align: center; background: transparent; font-weight: 600; }
+        .memo-input:focus { background: #fefce8; }
+        .name-in { text-align: left; padding-left: 10px !important; font-weight: 700; text-transform: capitalize; }
+        
+        .memo-footer { background: #000; color: #ffc107; font-weight: 800; font-size: 0.8rem; }
+        .memo-footer td { padding: 12px 0; text-align: center; border: 1.5px solid #333; }
+
+        #pdf-renderer { position: absolute; left: -9999px; top: 0; width: 1100px; background: white; }
+
+        .hidden { display: none; }
+        @media print { .no-print { display: none; } #content { margin-left: 0; } }
+    </style>
+</head>
+<body>
+
+<div id="sidebar" class="no-print">
+    <div class="p-4 border-bottom border-secondary mb-3"><h4 class="mb-0 text-white fw-bold">DairyPro <span class="text-info">V30</span></h4></div>
+    <div class="nav flex-column">
+        <button class="nav-link active" onclick="showSection('dashboard', this)"><i class="bi bi-speedometer2 me-2"></i> Dashboard</button>
+        <button class="nav-link" onclick="showSection('agency', this)"><i class="bi bi-building me-2"></i> Agency Entry</button>
+        <button class="nav-link" onclick="showSection('memo', this)"><i class="bi bi-file-earmark-ruled me-2"></i> Daily Memo</button>
+    </div>
+    <div class="position-absolute bottom-0 w-100 p-3 border-top border-secondary">
+        <button class="btn btn-outline-info btn-sm w-100 mb-2" onclick="exportData()">Backup</button>
+        <button class="btn btn-outline-danger btn-sm w-100" onclick="resetSystem()">Reset</button>
+    </div>
+</div>
+
+<div id="content">
+    
+    <!-- DASHBOARD -->
+    <div id="section-dashboard" class="content-section">
+        <h3 class="fw-bold mb-4">Dairy Overview</h3>
+        <div class="row g-4 mb-4">
+            <div class="col-md-4"><div class="card p-4"><small class="fw-bold text-secondary text-uppercase">Today Sales</small><h2 class="text-primary" id="stat-sales">₹0</h2></div></div>
+            <div class="col-md-4"><div class="card p-4"><small class="fw-bold text-secondary text-uppercase">Today Purchase</small><h2 class="text-warning" id="stat-purchase">₹0</h2></div></div>
+            <div class="col-md-4"><div class="card p-4 border-start border-danger border-4"><small class="fw-bold text-secondary text-uppercase">Agency Dues</small><h2 class="text-danger" id="stat-agency-dues">₹0</h2></div></div>
+        </div>
+        <div class="card p-4"><canvas id="mainChart" height="100"></canvas></div>
+    </div>
+
+    <!-- AGENCY ENTRY -->
+    <div id="section-agency" class="content-section hidden">
+        <div class="row g-4">
+            <div class="col-md-8">
+                <div class="card p-4 shadow-sm">
+                    <h5 class="fw-bold mb-4 text-primary"><i class="bi bi-shop me-2"></i>Agency Purchase Management</h5>
+                    <div class="row g-2 mb-4">
+                        <div class="col-4"><div class="agency-selector-btn active" id="btn-Gokul" onclick="switchAgency('Gokul')">AGENCY GOKUL</div></div>
+                        <div class="col-4"><div class="agency-selector-btn" id="btn-Amul" onclick="switchAgency('Amul')">AGENCY AMUL</div></div>
+                        <div class="col-4"><div class="agency-selector-btn" id="btn-Vikas" onclick="switchAgency('Vikas')">VIKAS DAIRY</div></div>
+                    </div>
+                    <div class="prev-bal-box"><span>Previous Balance Due:</span><h5 class="mb-0 fw-bold" id="p-prev-bal">₹0.00</h5></div>
+                    <div class="row mb-3 g-2">
+                        <div class="col-md-4"><label class="small fw-bold">Date</label><input type="date" id="p-date" class="form-control"></div>
+                        <div class="col-md-4"><label class="small fw-bold">Agency</label><input type="text" id="p-agency-name" class="form-control bg-light" readonly></div>
+                        <div class="col-md-4"><label class="small fw-bold text-primary">Delivery Person</label><input type="text" id="p-delivery-person" class="form-control border-primary" placeholder="Enter Name"></div>
+                    </div>
+                    <form id="purchase-form">
+                        <div id="product-inputs-container"></div>
+                        <div class="summary-tan-bar">
+                            <div class="row g-3 align-items-center">
+                                <div class="col-md-4">
+                                    <small class="fw-bold text-muted">Current Bill: <span id="p-curr-bill">₹0.00</span></small>
+                                    <h4 class="fw-bold mb-0">Net Payable</h4>
+                                    <h3 class="fw-bold mb-0 text-dark" id="p-net-payable">₹0.00</h3>
+                                </div>
+                                <div class="col-md-4"><label class="small fw-bold text-primary">Paying Now</label><input type="number" id="p-paid" class="form-control border-primary shadow-sm" placeholder="0.00"></div>
+                                <div class="col-md-4"><label class="small fw-bold">Mode</label><select id="p-mode" class="form-select shadow-sm"><option>Cash</option><option>Online</option></select></div>
+                            </div>
+                        </div>
+                        <button type="submit" class="btn btn-primary w-100 mt-4 fw-bold py-3">SUBMIT PURCHASE BILL</button>
+                    </form>
+                </div>
+            </div>
+            <div class="col-md-4"><div class="card p-4 h-100"><h5 class="fw-bold mb-3"><i class="bi bi-clock-history"></i> History</h5><div id="purchase-history-list"></div></div></div>
+        </div>
+    </div>
+
+    <!-- DAILY MEMO (BLANK & DYNAMIC) -->
+    <div id="section-memo" class="content-section hidden">
+        <div class="card p-4 mb-4 shadow-sm border-start border-primary border-4 no-print">
+            <div class="row g-3 align-items-end">
+                <div class="col-md-2"><label class="small fw-bold">Date</label><input type="date" id="m-date" class="form-control"></div>
+                <div class="col-md-2"><label class="small fw-bold">Serial Start</label><input type="number" id="m-start" class="form-control" value="1"></div>
+                <div class="col-md-2"><label class="small fw-bold text-primary">Lines to Load</label><input type="number" id="m-row-count" class="form-control border-primary" value="10"></div>
+                <div class="col-md-2"><label class="small fw-bold">WhatsApp No.</label><input type="tel" id="m-wa" class="form-control" placeholder="91..."></div>
+                <div class="col-md-4 text-end">
+                    <button class="btn btn-primary btn-sm" onclick="generateMemo()">Load Table</button>
+                    <button class="btn btn-success btn-sm fw-bold px-3" onclick="saveMemo()">SAVE ALL</button>
+                    <button class="btn btn-outline-success btn-sm" onclick="shareMemoPDF()"><i class="bi bi-file-earmark-pdf"></i> PDF Share</button>
+                </div>
+            </div>
+        </div>
+        <div id="memo-wrapper" class="memo-container hidden shadow-sm overflow-auto">
+            <div id="memo-pdf-target">
+                <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 10px;">
+                    <h1 class="memo-header-title">DELIVERY SHEET: <span id="out-date"></span></h1>
+                    <span style="color:#adb5bd; font-weight:bold;">Interactive Mode</span>
+                </div>
+                <table class="memo-table">
+                    <thead>
+                        <tr><th width="45">SR.</th><th width="220">CUSTOMER NAME</th><th width="80">FLAT</th><th>GOKUL</th><th>AMUL</th><th>AMUL GOLD</th><th>GOKUL SAKTI</th><th>GOKUL COW</th><th>AMUL CHASS</th></tr>
+                    </thead>
+                    <tbody id="memo-tbody"></tbody>
+                    <tfoot><tr class="memo-footer" id="memo-tfoot"></tr></tfoot>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="pdf-renderer"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+<script>
+    const memoBrands = ["Gokul", "Amul", "Amul Gold", "Gokul Sakti", "Gokul Cow", "Amul Chass"];
+    const agencyConfig = {
+        Gokul: [{name:"Gokul Special Full"}, {name:"Gokul Special Half"}, {name:"Gokul Cow Full"}, {name:"Gokul Cow Half"}, {name:"Gokul Shakti"}, {name:"Amul Full"}, {name:"Amul Half"}],
+        Amul: [{name:"Amul Taaza Full"}, {name:"Amul Taaza Half"}, {name:"Amul Gold Full"}, {name:"Amul Gold Half"}, {name:"Gokul Special Full"}, {name:"Gokul Special Half"}, {name:"Gokul Cow Full"}, {name:"Gokul Cow Half"}, {name:"Gokul Shakti"}, {name:"Amul Chhas"}, {name:"Nandini"}, {name:"Amul Dahi"}],
+        Vikas: Array(8).fill({name:"", editable:true})
+    };
+
+    let db = JSON.parse(localStorage.getItem('dp_master_final_pc')) || { customers: [], logs: [], payments: [], purchases: [] };
+
+    function save() { localStorage.setItem('dp_master_final_pc', JSON.stringify(db)); updateStats(); }
+
+    function showSection(id, el) {
+        document.querySelectorAll('.content-section').forEach(s => s.classList.add('hidden'));
+        document.getElementById('section-' + id).classList.remove('hidden');
+        document.querySelectorAll('.nav-link').forEach(l => l.classList.remove('active'));
+        if(el) el.classList.add('active');
+        if(id === 'dashboard') initDashboard();
+        if(id === 'agency') switchAgency(activeAgency);
+    }
+
+    // --- AGENCY ---
+    let activeAgency = 'Gokul';
+    function getAgencyOutstanding(name) {
+        const hist = db.purchases.filter(p => p.agency === name);
+        return hist.reduce((s,p)=>s+p.totalBill, 0) - hist.reduce((s,p)=>s+p.paid, 0);
+    }
+
+    function switchAgency(name) {
+        activeAgency = name;
+        document.querySelectorAll('.agency-selector-btn').forEach(btn => btn.classList.remove('active'));
+        document.getElementById('btn-' + name).classList.add('active');
+        document.getElementById('p-agency-name').value = "Agency " + name;
+        document.getElementById('p-prev-bal').innerText = '₹' + getAgencyOutstanding(name).toFixed(2);
+        
+        const container = document.getElementById('product-inputs-container');
+        container.innerHTML = agencyConfig[name].map((prod, i) => `
+            <div class="prod-row">
+                <div class="prod-label">${prod.editable ? `<input type="text" class="form-control form-control-sm pname-input" placeholder="Type Product Name...">` : prod.name}</div>
+                <div class="input-pair d-flex flex-grow-1">
+                    <div class="agency-input-group"><span>RATE</span><input type="number" step="0.01" class="form-control prate"></div>
+                    <div class="agency-input-group"><span>QTY</span><input type="number" step="0.01" class="form-control pqty" data-name="${prod.name}"></div>
+                </div>
+            </div>`).join('');
+        updatePurchaseTotals(); renderPurchaseHistory();
+    }
+
+    function updatePurchaseTotals() {
+        let bill = 0;
+        document.querySelectorAll('.prate').forEach((r, i) => bill += (parseFloat(r.value) || 0) * (parseFloat(document.querySelectorAll('.pqty')[i].value) || 0));
+        document.getElementById('p-curr-bill').innerText = '₹' + bill.toFixed(2);
+        document.getElementById('p-net-payable').innerText = '₹' + (bill + getAgencyOutstanding(activeAgency)).toFixed(2);
+    }
+
+    document.addEventListener('input', (e) => { if(e.target.classList.contains('prate') || e.target.classList.contains('pqty')) updatePurchaseTotals(); });
+
+    document.getElementById('purchase-form').onsubmit = (e) => {
+        e.preventDefault();
+        const bill = parseFloat(document.getElementById('p-curr-bill').innerText.replace('₹',''));
+        const pb = getAgencyOutstanding(activeAgency);
+        const paid = parseFloat(document.getElementById('p-paid').value) || 0;
+        const items = [];
+        document.querySelectorAll('.pqty').forEach((q, i) => {
+            const qv = parseFloat(q.value) || 0;
+            if(qv > 0) {
+                let name = agencyConfig[activeAgency][i].editable ? document.querySelectorAll('.pname-input')[i].value : agencyConfig[activeAgency][i].name;
+                const rVal = parseFloat(document.querySelectorAll('.prate')[i].value) || 0;
+                items.push({ name: name || "Item", rate: rVal, qty: qv, total: rVal * qv });
+            }
+        });
+        db.purchases.push({ id: Date.now(), agency: activeAgency, staff: document.getElementById('p-delivery-person').value || 'N/A', date: document.getElementById('p-date').value, prevBalance: pb, totalBill: bill, paid, mode: document.getElementById('p-mode').value, balance: (bill + pb) - paid, items });
+        save(); e.target.reset(); switchAgency(activeAgency); alert("Purchase Saved!");
+    };
+
+    function renderPurchaseHistory() {
+        document.getElementById('purchase-history-list').innerHTML = db.purchases.filter(p => p.agency === activeAgency).slice().reverse().map(p => `
+            <div class="card p-2 mb-2 border-start border-4 ${p.balance > 0 ? 'border-danger' : 'border-success'}">
+                <div class="d-flex justify-content-between small"><b>${p.date}</b><button class="btn btn-sm btn-link p-0 fw-bold" onclick="shareAgencyPDF(${p.id})">PDF</button></div>
+                <div class="small">Bill: ₹${p.totalBill} | Bal: ₹${p.balance.toFixed(0)}</div>
+            </div>`).join('');
+    }
+
+    function shareAgencyPDF(pid) {
+        const p = db.purchases.find(x => x.id === pid);
+        const renderer = document.getElementById('pdf-renderer');
+        renderer.innerHTML = `<div style="font-family:sans-serif; padding:30px;"><h2>AGENCY INVOICE</h2><hr><p>Agency: ${p.agency} | Date: ${p.date} | Driver: ${p.staff}</p><table style="width:100%;border-collapse:collapse;margin-top:20px"><thead style="background:#f1f5f9"><tr><th style="border:1px solid #ddd;padding:8px">Item</th><th style="border:1px solid #ddd;padding:8px">Rate</th><th style="border:1px solid #ddd;padding:8px">Qty</th><th style="border:1px solid #ddd;padding:8px">Total</th></tr></thead><tbody>${p.items.map(i => `<tr><td style="border:1px solid #ddd;padding:8px">${i.name}</td><td style="border:1px solid #ddd;padding:8px">₹${i.rate}</td><td style="border:1px solid #ddd;padding:8px">${i.qty}</td><td style="border:1px solid #ddd;padding:8px">₹${i.total}</td></tr>`).join('')}</tbody></table><div style="text-align:right;margin-top:20px"><p>Prev Balance: ₹${p.prevBalance.toFixed(2)}</p><h4>Total Due: ₹${(p.totalBill + p.prevBalance).toFixed(2)}</h4><p>Paid: ₹${p.paid.toFixed(2)}</p><h3 style="color:red">Closing: ₹${p.balance.toFixed(2)}</h3></div></div>`;
+        html2pdf().from(renderer).save(`Invoice_${p.agency}_${p.date}.pdf`);
+    }
+
+    // --- DAILY MEMO (FIXED LOAD) ---
+    function generateMemo() {
+        const start = parseInt(document.getElementById('m-start').value) || 1;
+        const count = parseInt(document.getElementById('m-row-count').value) || 10;
+        const date = document.getElementById('m-date').value;
+        if(!date) return alert("Select Date");
+        document.getElementById('out-date').innerText = date;
+
+        const tbody = document.getElementById('memo-tbody');
+        tbody.innerHTML = '';
+        for(let i=0; i < count; i++) {
+            const idx = (start - 1) + i;
+            let row = `<tr class="memo-row"><td class="text-center fw-bold">${idx + 1}</td><td><input type="text" class="memo-input name-in" placeholder=""></td><td><input type="text" class="memo-input flat-in" placeholder=""></td>`;
+            memoBrands.forEach(b => row += `<td><input type="number" class="memo-input qty-in" data-b="${b}" value="0" oninput="calcMemoTotals()"></td>`);
+            tbody.innerHTML += row + `</tr>`;
+        }
+        document.getElementById('memo-tfoot').innerHTML = `<td colspan="3" class="text-end px-3">TOTAL LITERS/UNITS:</td>${memoBrands.map(b => `<td id="t-${b.replace(/ /g,'')}">0.0</td>`).join('')}`;
+        document.getElementById('memo-wrapper').classList.remove('hidden');
+        calcMemoTotals();
+    }
+
+    function calcMemoTotals() {
+        memoBrands.forEach(b => {
+            let sum = 0;
+            document.querySelectorAll(`.qty-in[data-b="${b}"]`).forEach(i => sum += parseFloat(i.value) || 0);
+            document.getElementById('t-'+b.replace(/ /g,'')).innerText = sum.toFixed(1);
+        });
+    }
+
+    function saveMemo() {
+        const date = document.getElementById('m-date').value;
+        if(!date) return alert("Select Date");
+        let count = 0;
+        document.querySelectorAll('.memo-row').forEach(row => {
+            const name = row.querySelector('.name-in').value;
+            if(name.trim() !== "") {
+                row.querySelectorAll('.qty-in').forEach(iq => {
+                    const q = parseFloat(iq.value);
+                    if(q > 0) { db.logs.push({ id: Date.now()+Math.random(), date, cName: name, pName: iq.dataset.b, rate: 65, qty: q, total: q*65 }); count++; }
+                });
+            }
+        });
+        save(); if(count > 0) alert("Saved to Ledger!");
+    }
+
+    function shareMemoPDF() {
+        const element = document.getElementById('memo-pdf-target');
+        html2pdf().set({ margin: 0.5, filename: `Memo_${document.getElementById('m-date').value}.pdf`, jsPDF: { format: 'a3', orientation: 'landscape' } }).from(element).save();
+    }
+
+    // --- SYSTEM ---
+    function updateStats() {
+        const today = new Date().toISOString().slice(0, 10);
+        document.getElementById('stat-sales').innerText = '₹' + db.logs.filter(l => l.date === today).reduce((s,l)=>s+l.total,0).toFixed(0);
+        document.getElementById('stat-purchase').innerText = '₹' + db.purchases.filter(p => p.date === today).reduce((s,p)=>s+p.totalBill,0).toFixed(0);
+        let due = 0; ['Gokul','Amul','Vikas'].forEach(a => due += getAgencyOutstanding(a));
+        document.getElementById('stat-agency-dues').innerText = '₹' + due.toFixed(0);
+    }
+    function initDashboard() { updateStats(); const ctx = document.getElementById('mainChart').getContext('2d'); if(chart) chart.destroy(); chart = new Chart(ctx, { type: 'line', data: { labels: ['M','T','W','T','F','S','S'], datasets: [{ label:'Daily Sales', data: [15, 20, 10, 30, 45, 35, 50], borderColor: '#2563eb', tension: 0.3 }] }}); }
+    function resetSystem() { if(confirm('Wipe EVERYTHING?')) { localStorage.clear(); location.reload(); } }
+    function exportData() { window.open("data:text/json;charset=utf-8," + encodeURI(JSON.stringify(db))); }
+
+    document.getElementById('p-date').valueAsDate = new Date();
+    document.getElementById('m-date').valueAsDate = new Date();
+    switchAgency('Gokul'); initDashboard();
+</script>
+</body>
+</html>
